@@ -286,7 +286,12 @@ class VectorStore(ABC):
 
             texts = [doc.page_content for doc in documents]
             metadatas = [doc.metadata for doc in documents]
-            return await self.aadd_texts(texts, metadatas, **kwargs)
+            # Remove ids from kwargs if it was passed explicitly to avoid conflict
+            kwargs_copy = kwargs.copy()
+            if "ids" in kwargs:
+                del kwargs_copy["ids"]
+            
+            return await self.aadd_texts(texts, metadatas, **kwargs_copy)
 
         return await run_in_executor(None, self.add_documents, documents, **kwargs)
 
