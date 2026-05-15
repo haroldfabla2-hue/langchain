@@ -362,12 +362,51 @@ def default_tool_parser(
     for raw_tool_call in raw_tool_calls:
         if "function" not in raw_tool_call:
             continue
-        function_name = raw_tool_call["function"]["name"]
+        
+        # Validate function object
+        function = raw_tool_call["function"]
+        if not isinstance(function, dict):
+            invalid_tool_calls.append(
+                invalid_tool_call(
+                    name=None,
+                    args=None,
+                    id=raw_tool_call.get("id"),
+                    error="Tool call function must be a dict",
+                )
+            )
+            continue
+        
+        function_name = function.get("name")
+        function_args = function.get("arguments")
+        
+        # Validate required fields
+        if function_name is None:
+            invalid_tool_calls.append(
+                invalid_tool_call(
+                    name=None,
+                    args=function_args,
+                    id=raw_tool_call.get("id"),
+                    error="Missing function name",
+                )
+            )
+            continue
+        
+        if function_args is None:
+            invalid_tool_calls.append(
+                invalid_tool_call(
+                    name=function_name,
+                    args=None,
+                    id=raw_tool_call.get("id"),
+                    error="Missing function arguments",
+                )
+            )
+            continue
+        
         try:
-            function_args = json.loads(raw_tool_call["function"]["arguments"])
+            parsed_args = json.loads(function_args)
             parsed = tool_call(
-                name=function_name or "",
-                args=function_args or {},
+                name=function_name,
+                args=parsed_args,
                 id=raw_tool_call.get("id"),
             )
             tool_calls.append(parsed)
@@ -375,7 +414,7 @@ def default_tool_parser(
             invalid_tool_calls.append(
                 invalid_tool_call(
                     name=function_name,
-                    args=raw_tool_call["function"]["arguments"],
+                    args=function_args,
                     id=raw_tool_call.get("id"),
                     error=None,
                 )
@@ -398,8 +437,18 @@ def default_tool_chunk_parser(raw_tool_calls: list[dict]) -> list[ToolCallChunk]
             function_args = None
             function_name = None
         else:
-            function_args = tool_call["function"]["arguments"]
-            function_name = tool_call["function"]["name"]
+            # Validate function object
+            function = tool_call["function"]
+            if not isinstance(function, dict):
+                # Skip malformed function calls
+                continue
+            
+            # Skip if function dict is empty or missing required fields
+            if not function.get("name") or "arguments" not in function:
+                continue
+            
+            function_args = function.get("arguments")
+            function_name = function.get("name")
         parsed = tool_call_chunk(
             name=function_name,
             args=function_args,
